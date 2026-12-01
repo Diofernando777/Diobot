@@ -14,6 +14,16 @@ function getBrowserPath() {
         ];
         return winPaths.find(p => fs.existsSync(p));
     }
+
+    const cacheDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
+    if (fs.existsSync(cacheDir)) {
+        const versions = fs.readdirSync(cacheDir);
+        for (const v of versions) {
+            const chromeBin = path.join(cacheDir, v, 'chrome-linux64', 'chrome');
+            if (fs.existsSync(chromeBin)) return chromeBin;
+        }
+    }
+
     return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
 }
 
