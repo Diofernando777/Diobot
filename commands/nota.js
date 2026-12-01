@@ -38,9 +38,12 @@ function getBrowserPath() {
 async function ejecutarNota(sock, msg, content, from) {
     let browser;
     try {
+        const browserPath = getBrowserPath();
+        console.log("DEBUG CHROME PATH:", browserPath);
+
         browser = await puppeteer.launch({
-            executablePath: getBrowserPath(),
-            headless: true,
+            executablePath: browserPath,
+            headless: process.platform === 'win32' ? true : 'shell',
             dumpio: true,
             args: [
                 '--no-sandbox',
@@ -48,7 +51,15 @@ async function ejecutarNota(sock, msg, content, from) {
                 '--disable-dev-shm-usage',
                 '--disable-gpu',
                 '--disable-software-rasterizer',
-                '--disable-extensions'
+                '--disable-extensions',
+                '--disable-background-networking',
+                '--disable-default-apps',
+                '--disable-sync',
+                '--metrics-recording-only',
+                '--mute-audio',
+                '--no-first-run',
+                '--renderer-process-limit=1',
+                '--js-flags=--max-old-space-size=128'
             ]
         });
         const page = await browser.newPage();
@@ -64,7 +75,6 @@ async function ejecutarNota(sock, msg, content, from) {
         const screenshot = await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
         await browser.close();
 
-        // Convertir Uint8Array de Puppeteer moderno a Buffer nativo de Node para Baileys v7
         const imageBuffer = Buffer.from(screenshot);
 
         await sock.sendMessage(from, { image: imageBuffer }, { quoted: msg });
