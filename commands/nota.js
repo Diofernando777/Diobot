@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { execFileSync } = require('child_process');
 const puppeteer = require('puppeteer');
 
 function getBrowserPath() {
@@ -37,8 +38,8 @@ function getBrowserPath() {
 
 async function ejecutarNota(sock, msg, content, from) {
     let browser;
+    const browserPath = getBrowserPath();
     try {
-        const browserPath = getBrowserPath();
         console.log("DEBUG CHROME PATH:", browserPath);
 
         browser = await puppeteer.launch({
@@ -76,11 +77,25 @@ async function ejecutarNota(sock, msg, content, from) {
         await browser.close();
 
         const imageBuffer = Buffer.from(screenshot);
-
         await sock.sendMessage(from, { image: imageBuffer }, { quoted: msg });
     } catch (e) {
         if (browser) await browser.close();
         console.error("❌ ERROR NOTA:", e);
+
+        if (process.platform === 'linux' && browserPath) {
+            try {
+                const versionOut = execFileSync(browserPath, ['--version', '--no-sandbox'], { encoding: 'utf8' });
+                console.log("DEBUG --version:", versionOut);
+            } catch (errBin) {
+                console.error("DEBUG ERROR DIRECTO BINARIO:", {
+                    status: errBin.status,
+                    signal: errBin.signal,
+                    stderr: errBin.stderr?.toString(),
+                    stdout: errBin.stdout?.toString()
+                });
+            }
+        }
+
         await sock.sendMessage(from, { text: "Fallo épicamente la nota" });
     }
 }
