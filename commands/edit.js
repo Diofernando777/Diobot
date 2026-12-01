@@ -1,139 +1,79 @@
 // commands/edit.js
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('baileys');
+const axios = require('axios');
+const FormData = require('form-data');
 
-// 1. Definimos las 10 APIs de RapidAPI apuntando al endpoint correcto '/swap-face'
 const apisFaceSwap = [
-    {
-        name: "API 1",
-        endpoint: "https://deepfake-face-swap-ai.p.rapidapi.com/swap-face",
-        host: "deepfake-face-swap-ai.p.rapidapi.com",
-        key: "3a442997f1msh2479cae6875ebedp12f669jsncdfd4cbfa649"
-    },
-    {
-        name: "API 2",
-        endpoint: "https://deepfake-face-swap-ai.p.rapidapi.com/swap-face",
-        host: "deepfake-face-swap-ai.p.rapidapi.com",
-        key: "2176e169f8msh78736e45075f47fp13741cjsna415521a3fe0"
-    },
-    {
-        name: "API 3",
-        endpoint: "https://deepfake-face-swap-ai.p.rapidapi.com/swap-face",
-        host: "deepfake-face-swap-ai.p.rapidapi.com",
-        key: "22730348e8mshe141c348f799ec6p144d46jsn68b915cae8a3"
-    },
-    {
-        name: "API 4",
-        endpoint: "https://deepfake-face-swap-ai.p.rapidapi.com/swap-face",
-        host: "deepfake-face-swap-ai.p.rapidapi.com",
-        key: "b309444edbmsh4198148652de4a4p1457d0jsn7866ca1d316b"
-    },
-    {
-        name: "API 6",
-        endpoint: "https://deepfake-face-swap-ai.p.rapidapi.com/swap-face",
-        host: "deepfake-face-swap-ai.p.rapidapi.com",
-        key: "fa9fa60fecmsh822ae39565c5982p1d9c10jsnb5bf1b5ba7f5"
-    }
+    { name: "API 1", key: "f35b898796mshca2bc065b6050a1p1cd282jsn5d99c97b5a6b" },
+    { name: "API 2", key: "918cf6be1emshd476e5b23809898p165ba8jsn2c6ff829a7a0" },
+    { name: "API 3", key: "3970e6a878mshdf35e799b3be124p129c32jsn0dbd8a539737" },
+    { name: "API 4", key: "688a2c57b2msh47bbf6504ba3c34p128784jsneb0b2787cd4a" },
+    { name: "API 5", key: "b553ae262emshe6c02493ba1b5c2p1a5786jsnba9f6123bc0c" },
+    { name: "API 6", key: "81b8430e7amshb3291a3d7e339a2p1b3436jsnebbdff042aea" },
+    { name: "API 7", key: "385b02c520mshcbcb08b15b1e47dp14be5fjsn65ca328cc8ba" },
+    { name: "API 8", key: "ebb9ad3797msh2abcff81c13d704p1e7e09jsndb92f682e085" },
+    { name: "API 9", key: "22b504acb8msh1b21b9dc076f1b4p127180jsncbce2752cfd0" }
 ];
 
 async function ejecutarEdit(sock, msg, msgText, from) {
-    console.log("----------------------------------------");
-    console.log(" [EDIT] Comando recibido. Analizando mensaje...");
-
     const textoLimpio = msgText ? msgText.trim().toLowerCase() : "";
-    if (textoLimpio !== "edit") {
-        console.log(" [EDIT] ❌ El caption no es exactamente 'edit' o viene vacío. Omitiendo ejecución.");
-        return;
-    }
+    if (textoLimpio !== "edit") return;
 
     const contextInfo = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo;
     const quotedMessage = contextInfo?.quotedMessage;
 
     const isImage = !!msg.message?.imageMessage;
-    const quotedImageMessage = 
-        quotedMessage?.imageMessage || 
+    const quotedImageMessage =
+        quotedMessage?.imageMessage ||
         quotedMessage?.viewOnceMessage?.message?.imageMessage ||
         quotedMessage?.ephemeralMessage?.message?.imageMessage;
 
-    const isQuotedImage = !!quotedImageMessage;
-
-    if (!isImage || !isQuotedImage) {
-        console.log(" [EDIT] ❌ Faltan imágenes (se requiere responder a una foto con otra foto y el comando 'edit').");
-        return;
-    }
+    if (!isImage || !quotedImageMessage) return;
 
     try {
-        console.log(" [EDIT] Descargando imagen 2 (Cara donante)...");
-        const donorBuffer = await downloadMediaMessage(
-            msg,
-            'buffer',
-            {},
-            { logger: console, reuploadRequest: sock.updateMediaMessage }
-        );
-
-        console.log(" [EDIT] Descargando imagen 1 (Imagen base objetivo)...");
-        const targetMessage = {
-            message: {
-                imageMessage: quotedImageMessage
-            }
-        };
+        const donorBuffer = await downloadMediaMessage(msg, 'buffer');
         const targetBuffer = await downloadMediaMessage(
-            targetMessage,
-            'buffer',
-            {},
-            { logger: console, reuploadRequest: sock.updateMediaMessage }
+            { message: { imageMessage: quotedImageMessage } },
+            'buffer'
         );
 
-        if (!donorBuffer || !targetBuffer) {
-            console.log(" [EDIT] ❌ Error al descargar alguna de las dos imágenes.");
-            return;
-        }
+        if (!donorBuffer || !targetBuffer) return;
 
-        console.log(` [EDIT] Imágenes descargadas con éxito. Base: ${targetBuffer.length} bytes | Donante: ${donorBuffer.length} bytes.`);
+        const apiElegida = apisFaceSwap[Math.floor(Math.random() * apisFaceSwap.length)];
 
-        // SELECCIÓN ALEATORIA DE API
-        const randomIndex = Math.floor(Math.random() * apisFaceSwap.length);
-        const apiElegida = apisFaceSwap[randomIndex]; 
-        console.log(` [EDIT] Usando ${apiElegida.name} (${apiElegida.endpoint})...`);
+        const form = new FormData();
+        form.append('source_image', donorBuffer, { filename: 'donor.jpg' });
+        form.append('target_image', targetBuffer, { filename: 'target.jpg' });
 
-        const formData = new FormData();
-        formData.append('target_image', new Blob([targetBuffer]), 'target.jpg');
-        formData.append('source_image', new Blob([donorBuffer]), 'donor.jpg');
-
-        const response = await fetch(apiElegida.endpoint, {
-            method: 'POST',
+        const response = await axios.post('https://deepfake-face-swap-ai.p.rapidapi.com/swap-face', form, {
             headers: {
-                'X-RapidAPI-Key': apiElegida.key,
-                'X-RapidAPI-Host': apiElegida.host
-            },
-            body: formData
+                ...form.getHeaders(),
+                'x-rapidapi-key': apiElegida.key,
+                'x-rapidapi-host': 'deepfake-face-swap-ai.p.rapidapi.com'
+            }
         });
 
-        if (!response.ok) {
-            const errText = await response.text();
-            console.error(` [EDIT] ❌ Error en ${apiElegida.name}:`, errText);
-            return;
+        let finalImageBuffer;
+
+        if (response.data.image_base64 || response.data.base64) {
+            const b64 = (response.data.image_base64 || response.data.base64).replace(/^data:image\/\w+;base64,/, '');
+            finalImageBuffer = Buffer.from(b64, 'base64');
+        } else if (response.data.image_url) {
+            const imgRes = await axios.get(response.data.image_url, {
+                responseType: 'arraybuffer',
+                timeout: 15000
+            });
+            finalImageBuffer = Buffer.from(imgRes.data);
+        } else {
+            throw new Error("Formato de respuesta desconocido de RapidAPI");
         }
 
-        const data = await response.json();
-
-        if (!data.image_url) {
-            console.error(" [EDIT] ❌ La API no devolvió una image_url válida:", data);
-            return;
-        }
-
-        console.log(` [EDIT] ✅ Imagen generada con éxito usando ${apiElegida.name} en URL: ${data.image_url}`);
-
-        // Envía únicamente la imagen limpia sin caption
-        await sock.sendMessage(from, {
-            image: { url: data.image_url }
-        });
-
-        console.log(" [EDIT] ✅ Imagen procesada y enviada a WhatsApp con éxito.");
+        await sock.sendMessage(from, { image: finalImageBuffer }, { quoted: msg });
 
     } catch (error) {
-        console.error(" [EDIT] ❌ ERROR CRÍTICO EN EDIT:", error);
+        console.error("[EDIT] Error:", error.message || error);
+        await sock.sendMessage(from, { text: "Fallo el face swap papu" }, { quoted: msg });
     }
-    console.log("----------------------------------------");
 }
 
 module.exports = { ejecutarEdit, apisFaceSwap };

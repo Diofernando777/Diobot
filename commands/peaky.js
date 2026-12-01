@@ -1,15 +1,41 @@
 // commands/peaky.js
-const puppeteer = require('puppeteer');
+const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
+const puppeteer = require('puppeteer');
+
+function getBrowserPath() {
+    if (process.platform === 'win32') {
+        const winPaths = [
+            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+            'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+            'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+        ];
+        return winPaths.find(p => fs.existsSync(p));
+    }
+    return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
+}
 
 async function ejecutarPeaky(sock, msg, content, from) {
+    let browser;
     try {
-        const browser = await puppeteer.launch({ headless: "new", args: ['--no-sandbox'] });
+        browser = await puppeteer.launch({
+            executablePath: getBrowserPath(),
+            headless: true,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-gpu'
+            ]
+        });
         const page = await browser.newPage();
         
         // Ruta corregida a assets/paginas/peaky/index.html desde commands/
         const peakyHtmlPath = path.join(__dirname, '..', 'assets', 'paginas', 'peaky', 'index.html');
-        const url = `file://${peakyHtmlPath}?texto=${encodeURIComponent(content.slice(6))}`;
+        const fileUrl = pathToFileURL(peakyHtmlPath).href;
+        const url = `${fileUrl}?texto=${encodeURIComponent(content.slice(6))}`;
         
         await page.goto(url, { waitUntil: 'networkidle0' });
         
@@ -22,8 +48,11 @@ async function ejecutarPeaky(sock, msg, content, from) {
         });
         
         await browser.close();
-        await sock.sendMessage(from, { image: screenshot }, { quoted: msg });
+
+        const imageBuffer = Buffer.from(screenshot);
+        await sock.sendMessage(from, { image: imageBuffer }, { quoted: msg });
     } catch (e) { 
+        if (browser) await browser.close();
         console.error("Error en Peaky:", e);
         await sock.sendMessage(from, { text: "Es de caballeros cometer errores 🚬." }); 
     }

@@ -16,10 +16,11 @@ const {
     default: makeWASocket, 
     useMultiFileAuthState, 
     DisconnectReason, 
-    fetchLatestBaileysVersion, 
+    fetchLatestWaWebVersion,
+    Browsers,
     downloadContentFromMessage,
     downloadMediaMessage 
-} = require('@whiskeysockets/baileys');
+} = require('baileys');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
@@ -47,7 +48,7 @@ const { ejecutarQueseso } = require('./commands/queseso');
 const { ejecutarMonofoto } = require('./commands/monofoto');
 const { handleSetCommand, handleFmCommand, handleNowCommand, handleCCommand, handleCompatCommand } = require('./commands/lastfm.js');
 //const { ejecutarMegalovaniaVocode } = require('./commands/vocode');
-const { ejecutarHomerScript } = require('./commands/homer'); // Ajusta la ruta según donde tengas guardado el script
+const { ejecutarHomerScript } = require('./commands/homer');
 const { esAdmin, cargarBaneos, banUser, unbanUser, getListaBaneados } = require('./commands/bans');
 const { ejecutarEdit } = require('./commands/edit');
 const { conectarDB } = require('./database');
@@ -73,35 +74,53 @@ const handleCrash = (err, type) => {
 process.on('uncaughtException', (err) => handleCrash(err, 'Uncaught Exception'));
 process.on('unhandledRejection', (reason) => handleCrash(reason, 'Unhandled Rejection'));
 
-
-
-
-
-
-async function startBot() {
-    // Conectar a MongoDB Atlas al iniciar
-    await conectarDB();
-    await cargarBaneos(); 
+// ==================== INICIO DEL BOT ====================
+async function startBot(isReconnect = false) {
+    if (!isReconnect) {
+        await conectarDB();
+        await cargarBaneos(); 
+    }
 
     const processedMessages = new Set();
     
     try {
         const { state, saveCreds } = await useMultiFileAuthState("auth_info");
-        const { version } = await fetchLatestBaileysVersion();
+        const { version } = await fetchLatestWaWebVersion();
+        console.log("Versión real de WA Web obtenida:", version);
+
         const sock = makeWASocket({ 
-            version, 
+            version,
             auth: state, 
             printQRInTerminal: false, 
-            browser: ["TapIAs Bot", "Chrome", "120.0.0"],
+            browser: Browsers.macOS("Desktop"),
             syncFullHistory: false,
-            logger: require("pino")({ level: "silent" })
+            markOnlineOnConnect: false,
+            logger: require("pino")({ level: "info" })
         }); 
 
         sock.ev.on("connection.update", (update) => {
             const { connection, lastDisconnect, qr } = update;
-            if (qr) qrcode.generate(qr, { small: true });
-            if (connection === "open") console.log("✅ BOT CONECTADO");
-            if (connection === "close" && lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut) startBot();
+            
+            if (qr) {
+                console.log("\n📱 ESCANEA ESTE CÓDIGO QR CON WHATSAPP BUSINESS:");
+                qrcode.generate(qr, { small: true });
+            }
+            
+            if (connection === "open") {
+                console.log("✅ BOT CONECTADO");
+            }
+            
+            if (connection === "close") {
+                const statusCode = lastDisconnect?.error?.output?.statusCode;
+                console.log(`⚠️ Conexión cerrada. Código: ${statusCode}`, lastDisconnect?.error?.message || "");
+                
+                if (statusCode !== DisconnectReason.loggedOut) {
+                    console.log("Reintentando en 3 segundos...");
+                    setTimeout(() => startBot(true), 3000);
+                } else {
+                    console.log("❌ Sesión cerrada (Logged Out). Borra la carpeta auth_info y reinicia.");
+                }
+            }
         });
         
         sock.ev.on("creds.update", saveCreds);
@@ -111,7 +130,6 @@ async function startBot() {
             const msg = messages[0];
             if (!msg.message || msg.key.fromMe) return;
 
-            // Corrección aplicada: Si es chat privado, toma 'from' como senderId
             const from = msg.key.remoteJid;
             const senderId = msg.key.participant || from; 
             
@@ -120,7 +138,7 @@ async function startBot() {
             const msgText = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || msg.message.videoMessage?.caption || "";
             const comando = msgText.trim().split(/ +/)[0].toLowerCase();
 
-            // 1. COMPROBACIÓN DE BANEO BLINDADA (Con await integrado)
+            // 1. COMPROBACIÓN DE BANEO BLINDADA
             const listaBaneadosActual = await getListaBaneados();
             const numeroSender = senderId.split('@')[0];
             
@@ -140,7 +158,7 @@ async function startBot() {
             
             console.log("DEBUG: Comando detectado ->", comando, "| Chat:", from);
 
-            // Verificación previa para comandos compuestos como "tapias opina"
+            // Verificación previa para comandos compuestos
             const textoMinuscula = msgText.toLowerCase().trim();
             if (textoMinuscula.startsWith("tapias opina")) {
                 await ejecutarTapiasOpina(sock, msg, from);
@@ -174,22 +192,18 @@ async function startBot() {
                     await sock.sendMessage(from, { text: resultadoUnban });
                     break;
                 }
-
                 case "-set":
                     await handleSetCommand(sock, msg, msgText, from, senderId);
                     break;
                 case "-fm":
                     await handleFmCommand(sock, msg, msgText, from, senderId);
-                    break
-
+                    break;
                 case "-c":
-                                    await handleCCommand(sock, msg, msgText, from, senderId);
-                                    break;
-
+                    await handleCCommand(sock, msg, msgText, from, senderId);
+                    break;
                 case "-compat":
-                                    await handleCompatCommand(sock, msg, from, senderId);
-                                    break;
-
+                    await handleCompatCommand(sock, msg, from, senderId);
+                    break;
                 case "edit":
                     await ejecutarEdit(sock, msg, msgText, from);
                     break;
@@ -259,11 +273,9 @@ async function startBot() {
                 case "gushificacion":
                     await handleCaraCommand8(sock, msg, from);
                     break;
-
-               // case "-megalovania":
-
-                    //await ejecutarMegalovaniaVocode(sock, msg, msgText, from);
-                    //break;
+                // case "-megalovania":
+                //     await ejecutarMegalovaniaVocode(sock, msg, msgText, from);
+                //     break;
                 case "downficalo":
                     await handleCaraCommand9(sock, msg, from);
                     break;
@@ -274,11 +286,12 @@ async function startBot() {
                 default:
                     await ejecutarIA(sock, msg, msgText, from);
                     break;
-
             }
         });
     } catch (e) {
         console.error("❌ Error en startBot:", e);
+        setTimeout(() => startBot(true), 3000);
     }
 }
+
 startBot();

@@ -1,6 +1,6 @@
 // commands/aiNormal.js
 const { GoogleGenAI } = require('@google/genai');
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('baileys');
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 

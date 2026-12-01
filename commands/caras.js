@@ -1,11 +1,10 @@
 // commands/caras.js
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('baileys');
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const FormData = require('form-data');
 
-// Configuraciones de cada comando (apiKey, nombre del archivo, mensaje de error)
 const carasConfig = {
     1: { file: 'cara.png', key: 'f35b898796mshca2bc065b6050a1p1cd282jsn5d99c97b5a6b', error: "Saxoul es muy pesado xdxdxdxd." },
     2: { file: 'cara1.png', key: '918cf6be1emshd476e5b23809898p165ba8jsn2c6ff829a7a0', error: "Andrey whigga." },
@@ -28,9 +27,11 @@ async function handleCaraMaster(sock, msg, from, numeroCara) {
     if (!isQuotedImage && !isDirectImage) return;
 
     try {
-        const targetBuffer = await downloadMediaMessage(isDirectImage ? msg : { message: { imageMessage: isQuotedImage } }, 'buffer');
+        const targetBuffer = await downloadMediaMessage(
+            isDirectImage ? msg : { message: { imageMessage: isQuotedImage } },
+            'buffer'
+        );
 
-        // Ruta corregida a assets/Caras/
         const sourcePath = path.join(__dirname, '..', 'assets', 'Caras', config.file);
         if (!fs.existsSync(sourcePath)) {
             throw new Error(`No existe ${config.file} en assets/Caras/`);
@@ -49,15 +50,34 @@ async function handleCaraMaster(sock, msg, from, numeroCara) {
             }
         });
 
-        await sock.sendMessage(from, { image: { url: response.data.image_url } });
+        console.log("DEBUG RapidAPI respuesta:", response.data);
+
+        let finalImageBuffer;
+
+        // 1. Si devuelve base64 directo
+        if (response.data.image_base64 || response.data.base64) {
+            const b64 = (response.data.image_base64 || response.data.base64).replace(/^data:image\/\w+;base64,/, '');
+            finalImageBuffer = Buffer.from(b64, 'base64');
+        } 
+        // 2. Si devuelve URL, intentamos descargarla manualmente con axios
+        else if (response.data.image_url) {
+            const imgRes = await axios.get(response.data.image_url, {
+                responseType: 'arraybuffer',
+                timeout: 15000
+            });
+            finalImageBuffer = Buffer.from(imgRes.data);
+        } else {
+            throw new Error("Formato de respuesta desconocido de RapidAPI");
+        }
+
+        await sock.sendMessage(from, { image: finalImageBuffer }, { quoted: msg });
 
     } catch (e) {
-        console.error(`Error en cara ${numeroCara}:`, e);
-        await sock.sendMessage(from, { text: config.error });
+        console.error(`Error en cara ${numeroCara}:`, e.message || e);
+        await sock.sendMessage(from, { text: config.error }, { quoted: msg });
     }
 }
 
-// Funciones individuales optimizadas que llaman a la central
 async function handleCaraCommand(sock, msg, from) { await handleCaraMaster(sock, msg, from, 1); }
 async function handleCaraCommand2(sock, msg, from) { await handleCaraMaster(sock, msg, from, 2); }
 async function handleCaraCommand3(sock, msg, from) { await handleCaraMaster(sock, msg, from, 3); }
@@ -78,5 +98,4 @@ module.exports = {
     handleCaraCommand7,
     handleCaraCommand8,
     handleCaraCommand9
-
 };

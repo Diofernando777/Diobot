@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const ffmpeg = require('fluent-ffmpeg');
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('baileys');
 
 async function ejecutarHomerScript(sock, msg, from) {
     const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
