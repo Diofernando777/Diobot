@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { execFileSync } = require('child_process');
 const puppeteer = require('puppeteer');
 
 function getBrowserPath() {
@@ -15,37 +14,20 @@ function getBrowserPath() {
         return winPaths.find(p => fs.existsSync(p));
     }
 
-    const headlessDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome-headless-shell');
-    if (fs.existsSync(headlessDir)) {
-        const versions = fs.readdirSync(headlessDir);
-        for (const v of versions) {
-            const bin = path.join(headlessDir, v, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
-            if (fs.existsSync(bin)) return bin;
-        }
-    }
-
-    const chromeDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
-    if (fs.existsSync(chromeDir)) {
-        const versions = fs.readdirSync(chromeDir);
-        for (const v of versions) {
-            const chromeBin = path.join(chromeDir, v, 'chrome-linux64', 'chrome');
-            if (fs.existsSync(chromeBin)) return chromeBin;
-        }
-    }
-
-    return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
+    const linuxPaths = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome'
+    ];
+    return linuxPaths.find(p => fs.existsSync(p)) || process.env.PUPPETEER_EXECUTABLE_PATH;
 }
 
 async function ejecutarNota(sock, msg, content, from) {
     let browser;
-    const browserPath = getBrowserPath();
     try {
-        console.log("DEBUG CHROME PATH:", browserPath);
-
         browser = await puppeteer.launch({
-            executablePath: browserPath,
-            headless: process.platform === 'win32' ? true : 'shell',
-            dumpio: true,
+            executablePath: getBrowserPath(),
+            headless: true,
             args: [
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
@@ -53,12 +35,6 @@ async function ejecutarNota(sock, msg, content, from) {
                 '--disable-gpu',
                 '--disable-software-rasterizer',
                 '--disable-extensions',
-                '--disable-background-networking',
-                '--disable-default-apps',
-                '--disable-sync',
-                '--metrics-recording-only',
-                '--mute-audio',
-                '--no-first-run',
                 '--renderer-process-limit=1',
                 '--js-flags=--max-old-space-size=128'
             ]
@@ -81,21 +57,6 @@ async function ejecutarNota(sock, msg, content, from) {
     } catch (e) {
         if (browser) await browser.close();
         console.error("❌ ERROR NOTA:", e);
-
-        if (process.platform === 'linux' && browserPath) {
-            try {
-                const versionOut = execFileSync(browserPath, ['--version', '--no-sandbox'], { encoding: 'utf8' });
-                console.log("DEBUG --version:", versionOut);
-            } catch (errBin) {
-                console.error("DEBUG ERROR DIRECTO BINARIO:", {
-                    status: errBin.status,
-                    signal: errBin.signal,
-                    stderr: errBin.stderr?.toString(),
-                    stdout: errBin.stdout?.toString()
-                });
-            }
-        }
-
         await sock.sendMessage(from, { text: "Fallo épicamente la nota" });
     }
 }
