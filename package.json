@@ -4,7 +4,8 @@
   "description": "Bot de WhatsApp con stickers y notas",
   "main": "bot.js",
   "scripts": {
-    "start": "node bot.js"
+    "start": "node bot.js",
+    "postinstall": "node -e \"if (process.platform === 'linux') { require('child_process').execSync('npx puppeteer browsers install chrome', { stdio: 'inherit' }); }\""
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
