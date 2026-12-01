@@ -14,11 +14,20 @@ function getBrowserPath() {
         return winPaths.find(p => fs.existsSync(p));
     }
 
-    const cacheDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
-    if (fs.existsSync(cacheDir)) {
-        const versions = fs.readdirSync(cacheDir);
+    const headlessDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome-headless-shell');
+    if (fs.existsSync(headlessDir)) {
+        const versions = fs.readdirSync(headlessDir);
         for (const v of versions) {
-            const chromeBin = path.join(cacheDir, v, 'chrome-linux64', 'chrome');
+            const bin = path.join(headlessDir, v, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+            if (fs.existsSync(bin)) return bin;
+        }
+    }
+
+    const chromeDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
+    if (fs.existsSync(chromeDir)) {
+        const versions = fs.readdirSync(chromeDir);
+        for (const v of versions) {
+            const chromeBin = path.join(chromeDir, v, 'chrome-linux64', 'chrome');
             if (fs.existsSync(chromeBin)) return chromeBin;
         }
     }
@@ -32,13 +41,14 @@ async function ejecutarNota(sock, msg, content, from) {
         browser = await puppeteer.launch({
             executablePath: getBrowserPath(),
             headless: true,
+            dumpio: true,
             args: [
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
                 '--disable-dev-shm-usage',
                 '--disable-gpu',
-                '--no-zygote',
-                '--single-process'
+                '--disable-software-rasterizer',
+                '--disable-extensions'
             ]
         });
         const page = await browser.newPage();
