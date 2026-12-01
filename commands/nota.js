@@ -26,6 +26,20 @@ function getBrowserPath() {
     return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
 }
 
+// ... dentro de ejecutarNota / ejecutarBana / etc., reemplaza el puppeteer.launch por:
+const browser = await puppeteer.launch({
+    executablePath: getBrowserPath(),
+    headless: true,
+    args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--no-zygote',
+        '--single-process'
+    ]
+});
+
 async function ejecutarNota(sock, msg, content, from) {
     let browser;
     try {
