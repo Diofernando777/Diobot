@@ -12,6 +12,13 @@ const puppeteer = require('puppeteer');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { ejecutarAiNormal } = require('./commands/aiNormal');
 
+
+
+
+const { processSoundSticker, sentCache } = require('./lib/sound-sticker');
+
+
+
 const { 
     default: makeWASocket, 
     useMultiFileAuthState, 
@@ -95,9 +102,9 @@ async function startBot(isReconnect = false) {
             browser: Browsers.macOS("Desktop"),
             syncFullHistory: false,
             markOnlineOnConnect: false,
-            logger: require("pino")({ level: "info" })
-        }); 
-
+            logger: require("pino")({ level: "info" }),
+            getMessage: async (key) => sentCache.get(key.id)
+        });
         sock.ev.on("connection.update", (update) => {
             const { connection, lastDisconnect, qr } = update;
             
@@ -209,6 +216,9 @@ async function startBot(isReconnect = false) {
                     break;
                 case "sticker":
                     await ejecutarSticker(sock, msg, from);
+                    break;
+                case "stickera":
+                    await processSoundSticker(sock, msg);
                     break;
                 case "queseso":
                     await ejecutarQueseso(sock, msg, from);
