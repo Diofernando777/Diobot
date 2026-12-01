@@ -15,16 +15,12 @@ function getBrowserPath() {
         return winPaths.find(p => fs.existsSync(p));
     }
 
-    const cacheDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
-    if (fs.existsSync(cacheDir)) {
-        const versions = fs.readdirSync(cacheDir);
-        for (const v of versions) {
-            const chromeBin = path.join(cacheDir, v, 'chrome-linux64', 'chrome');
-            if (fs.existsSync(chromeBin)) return chromeBin;
-        }
-    }
-
-    return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
+    const linuxPaths = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome'
+    ];
+    return linuxPaths.find(p => fs.existsSync(p)) || process.env.PUPPETEER_EXECUTABLE_PATH;
 }
 
 async function ejecutarHomero(sock, msg, content, from) {
@@ -38,8 +34,10 @@ async function ejecutarHomero(sock, msg, content, from) {
                 '--disable-setuid-sandbox',
                 '--disable-dev-shm-usage',
                 '--disable-gpu',
-                '--no-zygote',
-                '--single-process'
+                '--disable-software-rasterizer',
+                '--disable-extensions',
+                '--renderer-process-limit=1',
+                '--js-flags=--max-old-space-size=128'
             ]
         });
         const page = await browser.newPage();

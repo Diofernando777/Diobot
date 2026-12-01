@@ -15,22 +15,17 @@ function getBrowserPath() {
         return winPaths.find(p => fs.existsSync(p));
     }
 
-    const cacheDir = path.join(__dirname, '..', '.cache', 'puppeteer', 'chrome');
-    if (fs.existsSync(cacheDir)) {
-        const versions = fs.readdirSync(cacheDir);
-        for (const v of versions) {
-            const chromeBin = path.join(cacheDir, v, 'chrome-linux64', 'chrome');
-            if (fs.existsSync(chromeBin)) return chromeBin;
-        }
-    }
-
-    return process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
+    const linuxPaths = [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome'
+    ];
+    return linuxPaths.find(p => fs.existsSync(p)) || process.env.PUPPETEER_EXECUTABLE_PATH;
 }
 
 async function ejecutarDbz(sock, msg, content, from) {
     let browser;
     try {
-        // Obtenemos el texto limpio eliminando el comando !dbz o dbz
         const texto = content.replace(/^dbz/i, "").trim();
 
         browser = await puppeteer.launch({
@@ -41,20 +36,19 @@ async function ejecutarDbz(sock, msg, content, from) {
                 '--disable-setuid-sandbox',
                 '--disable-dev-shm-usage',
                 '--disable-gpu',
-                '--no-zygote',
-                '--single-process'
+                '--disable-software-rasterizer',
+                '--disable-extensions',
+                '--renderer-process-limit=1',
+                '--js-flags=--max-old-space-size=128'
             ]
         });
         const page = await browser.newPage();
         
-        // Ruta corregida a assets/paginas/dbz/index.html desde commands/
         const dbzHtmlPath = path.join(__dirname, '..', 'assets', 'paginas', 'dbz', 'index.html');
         const fileUrl = pathToFileURL(dbzHtmlPath).href;
         const url = `${fileUrl}?texto=${encodeURIComponent(texto)}`;
         
         await page.goto(url, { waitUntil: 'networkidle0' });
-        
-        // Dimensiones específicas para DBZ: 853x480
         await page.setViewport({ width: 853, height: 480 });
         
         const screenshot = await page.screenshot({ 
