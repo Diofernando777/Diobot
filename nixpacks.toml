@@ -1,0 +1,6 @@
+[phases.setup]
+nixPkgs = ["nodejs_20", "chromium", "ffmpeg", "pkg-config", "cairo", "pango", "libjpeg", "giflib", "librsvg"]
+
+[variables]
+PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = "true"
+PUPPETEER_EXECUTABLE_PATH = "/nix/var/nix/profiles/default/bin/chromium"
